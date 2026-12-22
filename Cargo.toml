@@ -31,7 +31,7 @@ winc-theme = { path = "crates/winc-theme" }
 winc-typeset = { path = "crates/winc-typeset" }
 winc-vim = { path = "crates/winc-vim" }
 winc-watch = { path = "crates/winc-watch" }
-tylina-bridge = { git = "https://github.com/witheredAd/tylina-bridge", branch = "main" }
+tylina-bridge = { git = "https://github.com/witheredAd/tylina-bridge", branch = "main", features = ["inproc"] }
 
 # CPUI 的渲染层：文字整形、字形光栅化和 CPU 合成。
 cpui-render = "0.4.3"
@@ -181,3 +181,31 @@ opt-level = 2
 
 [profile.release.package.encoding_rs]
 opt-level = 2
+
+# `tylina-bridge` 内联 `tylina-tinymist` 所需的上游补丁。
+[patch.crates-io]
+typst = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-bundle = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-eval = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-html = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-layout = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-library = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-macros = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-pdf = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-realize = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-render = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-svg = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-syntax = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-timing = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-utils = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-shim = { git = "https://github.com/tylina/tylina.git", rev = "04ccfebcaf7d3c3bf19e234f4d95393247ffab23" }
+typstyle-core = { git = "https://github.com/Myriad-Dreamin/typstyle.git", rev = "992f36112200bc0ea61df8a7c2af6d9ae56781dd" }
+tinymist-package = { git = "https://github.com/tylina/tylina.git", rev = "04ccfebcaf7d3c3bf19e234f4d95393247ffab23" }
+tinymist-project = { git = "https://github.com/tylina/tylina.git", rev = "04ccfebcaf7d3c3bf19e234f4d95393247ffab23" }
+tinymist-std = { git = "https://github.com/tylina/tylina.git", rev = "04ccfebcaf7d3c3bf19e234f4d95393247ffab23" }
+tinymist-task = { git = "https://github.com/tylina/tylina.git", rev = "04ccfebcaf7d3c3bf19e234f4d95393247ffab23" }
+tinymist-vfs = { git = "https://github.com/tylina/tylina.git", rev = "04ccfebcaf7d3c3bf19e234f4d95393247ffab23" }
+tinymist-world = { git = "https://github.com/tylina/tylina.git", rev = "04ccfebcaf7d3c3bf19e234f4d95393247ffab23" }
+phf_codegen = { git = "https://github.com/conradludgate/rust-phf", rev = "b6bba7216937ad4808c1a7097017aa88551a4463" }
+phf_generator = { git = "https://github.com/conradludgate/rust-phf", rev = "b6bba7216937ad4808c1a7097017aa88551a4463" }
+phf_shared = { git = "https://github.com/conradludgate/rust-phf", rev = "b6bba7216937ad4808c1a7097017aa88551a4463" }

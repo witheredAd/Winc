@@ -308,7 +308,7 @@ impl App {
             if !rescan
                 && !paths.iter().any(|path| {
                     path.ends_with(".winc/config.json")
-                        && path.parent().and_then(Path::parent) == Some(root)
+                        && path.parent().and_then(Path::parent) == Some(root.as_path())
                 })
             {
                 continue;
@@ -319,7 +319,7 @@ impl App {
                     .and_then(|doc| doc.path.as_deref())
                     .is_some_and(|path| {
                         path.ends_with(".winc/config.json")
-                            && path.parent().and_then(Path::parent) == Some(root)
+                            && path.parent().and_then(Path::parent) == Some(root.as_path())
                     })
             }) {
                 continue;

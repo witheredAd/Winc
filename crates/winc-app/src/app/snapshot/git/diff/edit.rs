@@ -94,7 +94,7 @@ fn the_inline_layout_can_be_toggled_and_edits_only_new_lines() {
         .editor
         .documents
         .iter()
-        .find(|d| d.path.as_deref() == Some(&main));
+        .find(|d| d.path.as_deref() == Some(main.as_path()));
     let text = source.unwrap().text().rope().unwrap().to_string();
     assert!(text.contains("Xlet value_5 = 500;"), "{text}");
     paint(&mut app);

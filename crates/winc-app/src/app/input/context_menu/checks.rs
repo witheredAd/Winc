@@ -225,7 +225,8 @@ impl App {
                     .plugin_setting(*row)
                     .and_then(|(_, setting)| setting.options.get(index))
                     .is_some_and(|option| {
-                        self.plugin_value(*row).and_then(winc_config::Json::as_str) == Some(option)
+                        self.plugin_value(*row).and_then(winc_config::Json::as_str)
+                            == Some(option.as_str())
                     }),
                 Some(MenuTarget::PluginInputChoice(field)) => self
                     .overlays

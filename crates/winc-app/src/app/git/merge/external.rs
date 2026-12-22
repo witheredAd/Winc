@@ -30,7 +30,8 @@ impl App {
     pub(crate) fn start_merges(&mut self, merges: &[crate::cli::Merge]) {
         for merge in merges {
             let path = self.editor.document_path(&merge.result);
-            let found = (self.editor.documents.iter()).find(|d| d.path.as_deref() == Some(&path));
+            let found =
+                (self.editor.documents.iter()).find(|d| d.path.as_deref() == Some(path.as_path()));
             let Some(doc) = found.map(|d| d.id) else {
                 continue;
             };

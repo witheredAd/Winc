@@ -42,7 +42,7 @@ fn a_project_file_opens_its_folders_and_records_changes() {
         app.editor
             .documents
             .iter()
-            .all(|doc| doc.path.as_deref() != Some(&file))
+            .all(|doc| doc.path.as_deref() != Some(file.as_path()))
     );
 
     // 项目的默认名称取自项目文件，也可以起名或另存为。

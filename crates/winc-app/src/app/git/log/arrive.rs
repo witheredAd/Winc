@@ -97,7 +97,8 @@ impl App {
                 } => {
                     if self.log_doc().is_none_or(|d| d.id != doc)
                         || self.log_view().is_none_or(|v| {
-                            v.generation() != generation || v.selected_root() != Some(&root)
+                            v.generation() != generation
+                                || v.selected_root() != Some(root.as_path())
                         })
                     {
                         continue;

@@ -281,7 +281,7 @@ impl App {
         let state = &mut plugins.user_snippets;
         let index = files.place as usize;
         if state.issued[index] != files.issued
-            || state.folders[index].as_deref() != Some(&files.folder)
+            || state.folders[index].as_deref() != Some(files.folder.as_path())
         {
             return;
         }

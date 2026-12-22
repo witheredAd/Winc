@@ -385,7 +385,7 @@ impl App {
             std::mem::take(&mut *slot)
         };
         let wanted = |root: &PathBuf| {
-            self.disk.restoring.as_ref() == Some(root) && self.editor.root() == Some(root)
+            self.disk.restoring.as_ref() == Some(root) && self.editor.root() == Some(root.as_path())
         };
         let prepared = prepared.into_iter().rfind(|(root, ..)| wanted(root));
         let Some((_, session, prepared)) = prepared else {

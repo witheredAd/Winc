@@ -235,7 +235,7 @@ impl App {
         let Some(root) = self.git.root.clone() else {
             return;
         };
-        if self.active_log_root() != Some(&root) {
+        if self.active_log_root() != Some(root.as_path()) {
             self.set_log_repositories(vec![root.clone()]);
         }
         // 尚未返回的比较作废：连续换对象或交换两方时以最后一次为准。

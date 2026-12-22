@@ -9,8 +9,8 @@ use std::time::Instant;
 use cpui_render::{Color, Rect};
 use tylina_bridge::{
     CaretPosition, EngineCmd, EngineEvent, NavDirection, NavGranularity, PT_PER_INCH, PageMetrics,
-    PixelFormat, SelectionBox, SidecarEngine, SourceEdit, SourceLensSpan, TypstCommand,
-    TypstEngine, WorkspaceSnapshot, find_source_lens, smart_newline, splice_preedit,
+    PixelFormat, SelectionBox, SourceEdit, SourceLensSpan, TypstCommand, TypstEngine,
+    WorkspaceSnapshot, find_source_lens, smart_newline, spawn_default, splice_preedit,
 };
 use winc_core::{Selection, movement};
 use winc_editor::{Command, DocumentId, PreviewKind, PreviewMode};
@@ -459,12 +459,12 @@ impl App {
             return;
         }
         let proxy = self.link.proxy.clone();
-        let engine = SidecarEngine::spawn(move || {
+        let engine = spawn_default(move || {
             if let Some(proxy) = &proxy {
                 let _ = proxy.send_event(UserEvent::TypstReady);
             }
         });
-        self.preview.typst.engine = Some(Box::new(engine));
+        self.preview.typst.engine = Some(engine);
     }
 
     /// 构造当前活动 Typst 文档的快照、光标字节偏移、选区字节范围与组字范围。
