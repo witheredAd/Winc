@@ -554,7 +554,8 @@ impl App {
             }
             return;
         }
-        if self.markdown_key(event.key, cmd)
+        if self.typst_key(event.key, cmd)
+            || self.markdown_key(event.key, cmd)
             || self.table_key(event.key, cmd)
             || self.pdf_key(event.key)
         {

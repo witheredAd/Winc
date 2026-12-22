@@ -15,6 +15,7 @@ pub(crate) mod latex;
 pub(crate) mod markdown;
 pub(crate) mod pdf;
 pub(crate) mod tables;
+pub(crate) mod typst;
 
 /// 能在浏览器中打开的网页文件的扩展名（小写）。
 const PAGE_EXTENSIONS: &[&str] = &["html", "htm", "xhtml"];
@@ -115,6 +116,8 @@ pub(crate) struct PreviewState {
     pub(crate) pdf: pdf::PdfPreview,
     /// LaTeX 文档的编译，各窗格共用。
     pub(crate) latex: latex::LatexBuilds,
+    /// Typst 所见即所得预览与实时编辑状态。
+    pub(crate) typst: typst::TypstPreview,
     /// 分栏预览时在前的一边（左边或上边）占分栏前宽度或高度的比例，取值 0 到 1，`None` 表示
     /// 各占一半。
     ///
@@ -131,6 +134,7 @@ pub(crate) struct PanePreview {
     split: images::SplitPreview,
     markdown: markdown::MarkdownPreview,
     pdf: pdf::PdfPreview,
+    typst: typst::TypstPreview,
 }
 
 impl std::fmt::Debug for PanePreview {
@@ -150,6 +154,7 @@ impl PanePreview {
         self.picture_cache.is_some()
             || self.markdown.has_reclaimable_bitmaps()
             || self.pdf.has_reclaimable_bitmaps()
+            || self.typst.has_reclaimable_bitmaps()
     }
 
     /// 释放该窗格可重建的预览位图缓存，保留排版与滚动位置。
@@ -157,6 +162,7 @@ impl PanePreview {
         self.picture_cache = None;
         self.markdown.release_bitmaps();
         self.pdf.release_bitmaps();
+        self.typst.release_bitmaps();
     }
 }
 
@@ -166,6 +172,7 @@ impl PreviewState {
         self.picture_cache.is_some()
             || self.markdown.has_reclaimable_bitmaps()
             || self.pdf.has_reclaimable_bitmaps()
+            || self.typst.has_reclaimable_bitmaps()
     }
 
     /// 释放当前窗格可重建的预览位图缓存，保留排版与滚动位置。
@@ -173,6 +180,7 @@ impl PreviewState {
         self.picture_cache = None;
         self.markdown.release_bitmaps();
         self.pdf.release_bitmaps();
+        self.typst.release_bitmaps();
     }
 
     /// 和 `other` 交换随窗格走的预览状态；PDF 和书的阅读位置不随窗格走。
@@ -183,6 +191,7 @@ impl PreviewState {
         std::mem::swap(&mut self.split, &mut other.split);
         std::mem::swap(&mut self.markdown, &mut other.markdown);
         std::mem::swap(&mut self.pdf, &mut other.pdf);
+        std::mem::swap(&mut self.typst, &mut other.typst);
         self.markdown.trade_places(&mut other.markdown);
         self.pdf.trade_places(&mut other.pdf);
     }

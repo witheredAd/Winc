@@ -295,6 +295,7 @@ impl App {
             Target::Editor if self.on_pdf_body() => Some(Zoomed::Pdf),
             Target::Picture => Some(Zoomed::Picture),
             Target::MarkdownText(_) => Some(Zoomed::Markdown),
+            Target::Typst => Some(Zoomed::Typst),
             Target::Editor | Target::Gutter | Target::Breakpoint(_) => Some(Zoomed::Editor),
             Target::Terminal | Target::TerminalBlock(_) => Some(Zoomed::Terminal),
             _ => None,
@@ -348,6 +349,7 @@ impl App {
     fn pinch_text_target(&self) -> Option<Zoomed> {
         match self.target_at(self.pointer.mouse.0, self.pointer.mouse.1) {
             Target::MarkdownText(_) => Some(Zoomed::Markdown),
+            Target::Typst => Some(Zoomed::Typst),
             Target::Editor if self.on_pdf_body() => None,
             Target::Editor | Target::Gutter | Target::Breakpoint(_) => Some(Zoomed::Editor),
             Target::Terminal | Target::TerminalBlock(_) => Some(Zoomed::Terminal),
@@ -389,13 +391,14 @@ impl App {
         match zoomed {
             Zoomed::Pdf => drop(self.zoom_pdf(Some(up), Some(self.pointer.mouse))),
             Zoomed::Picture => drop(self.zoom_picture(Some(up), Some(self.pointer.mouse))),
+            Zoomed::Typst => self.zoom_typst(Some(up)),
             Zoomed::Editor | Zoomed::Terminal | Zoomed::Markdown => {}
         }
         if zoomed == Zoomed::Markdown {
             self.settings_adjust(winc_layout::Setting::MarkdownSize, up);
             return;
         }
-        if matches!(zoomed, Zoomed::Pdf | Zoomed::Picture) {
+        if matches!(zoomed, Zoomed::Pdf | Zoomed::Picture | Zoomed::Typst) {
             return;
         }
         // 调整字号会把光标滚入视野；这里保持编辑区顶部的行不变。
@@ -414,6 +417,7 @@ enum Zoomed {
     Editor,
     Terminal,
     Markdown,
+    Typst,
     Pdf,
     Picture,
 }

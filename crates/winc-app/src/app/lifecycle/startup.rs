@@ -140,6 +140,7 @@ impl App {
                 markdown: preview::markdown::MarkdownPreview::default(),
                 pdf: preview::pdf::PdfPreview::default(),
                 latex: preview::latex::LatexBuilds::default(),
+                typst: preview::typst::TypstPreview::default(),
                 split_share: None,
             },
             motion: crate::app::animation::Motions {

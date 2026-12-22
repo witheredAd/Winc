@@ -27,6 +27,7 @@ winc-i18n.workspace = true
 winc-keymap.workspace = true
 winc-layout.workspace = true
 winc-version.workspace = true
+tylina-bridge.workspace = true
 winit.workspace = true
 zeno.workspace = true
 ropey.workspace = true

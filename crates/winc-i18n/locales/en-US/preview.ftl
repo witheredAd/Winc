@@ -197,3 +197,7 @@ preview-tool-strike = Strikethrough
 preview-tool-code = Inline Code
 preview-tool-highlight = Highlight
 preview-tool-link = Link
+
+## Typst inline source lens
+
+preview-typst-lens-exit = Esc to exit

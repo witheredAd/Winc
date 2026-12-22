@@ -247,6 +247,8 @@ pub enum UserEvent {
     RefreshPlugins,
     /// 后台插件命令已结束。
     PluginCommandFinished(Box<plugins::background::PluginCommandFinished>),
+    /// Typst 后台编译引擎有新结果等待主线程处理。
+    TypstReady,
     /// 后台插件命令运行途中有了待写入输出记录的行。
     PluginCommandOutput,
     /// 凭据线程已完成插件机密设置的读写。
@@ -745,6 +747,8 @@ enum Drag {
     Hex,
     /// 在 Markdown 预览中拖选文字（`App::drag_markdown`）。
     MarkdownText,
+    /// 在 Typst 预览中拖选文字（`App::drag_typst`）。
+    TypstText,
     /// 拖动 Markdown 预览中块的把手，调整块在原文中的先后（`App::drag_markdown_block`）。
     MarkdownBlock,
     /// 拖动预览中图片的把手调整大小（`App::drag_image_resize`）。

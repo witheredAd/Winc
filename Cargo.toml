@@ -31,6 +31,7 @@ winc-theme = { path = "crates/winc-theme" }
 winc-typeset = { path = "crates/winc-typeset" }
 winc-vim = { path = "crates/winc-vim" }
 winc-watch = { path = "crates/winc-watch" }
+tylina-bridge = { git = "https://github.com/witheredAd/tylina-bridge", branch = "main" }
 
 # CPUI 的渲染层：文字整形、字形光栅化和 CPU 合成。
 cpui-render = "0.4.3"

@@ -605,6 +605,8 @@ pub(crate) fn preview_defaults(
         {
             Some("split") => PreviewMode::Split,
             Some("preview") => PreviewMode::Preview,
+            Some("source") => PreviewMode::Source,
+            _ if kind == PreviewKind::Typst => PreviewMode::Preview,
             _ => PreviewMode::Source,
         }
     })
@@ -618,5 +620,6 @@ fn preview_key(kind: PreviewKind) -> &'static str {
         PreviewKind::Table => "table",
         PreviewKind::Latex => "latex",
         PreviewKind::Mermaid => "mermaid",
+        PreviewKind::Typst => "typst",
     }
 }

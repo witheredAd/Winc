@@ -151,6 +151,7 @@ impl App {
             && self.input.pending_chord.is_none()
             && self.takes_text()
             && !self.markdown_focused()
+            && !self.typst_live()
             && !self.table_filter_open()
         {
             self.editor

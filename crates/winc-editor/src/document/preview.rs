@@ -109,14 +109,15 @@ impl Document {
         }
         if mode == PreviewMode::Preview {
             self.readonly_before_preview = self.readonly;
-            if kind != PreviewKind::Markdown {
+            if !matches!(kind, PreviewKind::Markdown | PreviewKind::Typst) {
                 self.readonly = true;
             }
             match kind {
                 PreviewKind::Svg => self.picture = Some(PictureState::Loading),
-                PreviewKind::Markdown | PreviewKind::Latex | PreviewKind::Mermaid => {
-                    self.rendered = true
-                }
+                PreviewKind::Markdown
+                | PreviewKind::Latex
+                | PreviewKind::Mermaid
+                | PreviewKind::Typst => self.rendered = true,
                 PreviewKind::Table => self.table = Some(TableView::loading(self.revision)),
             }
         }

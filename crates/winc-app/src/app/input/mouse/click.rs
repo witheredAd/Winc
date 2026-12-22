@@ -576,6 +576,7 @@ impl App {
             Target::MarkdownLink(link) => self.open_markdown_link(link),
             Target::MarkdownToc(target) => self.press_toc(target),
             Target::MarkdownText(_) => self.click_markdown(x, y),
+            Target::Typst => self.click_typst(x, y),
             Target::MarkdownHandle(element) => self.press_markdown_handle(element, x, y),
             Target::MarkdownInsert(element, side) => {
                 self.insert_markdown_block(element, side);

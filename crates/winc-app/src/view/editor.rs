@@ -112,6 +112,7 @@ fn draw_surface(app: &mut App, frame: &mut Frame<'_>) -> Option<usize> {
     app.preview.pdf.area = Rect::default();
     app.preview.pdf.page = None;
     app.preview.pdf.strip = Rect::default();
+    app.preview.typst.area = Rect::default();
 
     let Some(index) = app.editor.active else {
         // 没有标签：释放缩放后的预览缓存，避免继续占用内存。
@@ -247,6 +248,13 @@ fn draw_surface(app: &mut App, frame: &mut Frame<'_>) -> Option<usize> {
         return None;
     }
     let doc = &app.editor.documents[index];
+    if doc.preview_kind() == Some(winc_editor::PreviewKind::Typst)
+        && doc.preview_mode() == winc_editor::PreviewMode::Preview
+    {
+        let area = app.layout.editor;
+        super::preview::typst::draw(app, frame, area);
+        return None;
+    }
     if doc
         .preview_kind()
         .is_some_and(winc_editor::PreviewKind::typeset)

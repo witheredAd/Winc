@@ -333,9 +333,11 @@ impl App {
             Target::ImageHandle => Hover::ImageHandle,
             Target::MarkdownHandle(_) => Hover::None,
             Target::MarkdownInsert(element, side) => Hover::MarkdownInsert(element, side),
-            Target::MarkdownText(None) | Target::PdfThumb(_) | Target::Picture | Target::Table => {
-                Hover::None
-            }
+            Target::MarkdownText(None)
+            | Target::Typst
+            | Target::PdfThumb(_)
+            | Target::Picture
+            | Target::Table => Hover::None,
             Target::GifToggle => Hover::GifToggle,
             Target::PdfTool(tool) => Hover::PdfTool(tool),
             Target::LatexStatus => Hover::LatexStatus,
@@ -875,6 +877,9 @@ impl App {
         }
         // 在预览上按下时选择文字并获得焦点，以便用键盘滚动和复制。可编辑的预览中停在链接上时
         // 记下是哪个链接，用来提示地址。
+        if self.preview.typst.area.contains(x, y) {
+            return Target::Typst;
+        }
         if self.preview.markdown.area.contains(x, y) {
             let tip = self
                 .markdown_link_at(x, y)
@@ -1269,6 +1274,8 @@ pub(super) enum Target {
     MarkdownToc(crate::app::preview::markdown::TocTarget),
     /// Markdown 预览中可以选择文字的区域；参数为鼠标下的链接或带标题的图片。
     MarkdownText(Option<MarkdownTip>),
+    /// Typst 所见即所得预览区域。
+    Typst,
     /// Markdown 预览中可拖动单元的把手。
     MarkdownHandle(crate::app::preview::markdown::drag::Element),
     /// Markdown 预览中拖动把手上方或下方的插入块按钮。

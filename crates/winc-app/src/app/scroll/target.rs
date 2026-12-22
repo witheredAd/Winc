@@ -65,6 +65,8 @@ pub(crate) enum ScrollTarget {
     Terminal,
     /// Markdown 预览。
     Markdown,
+    /// Typst 预览。
+    Typst,
     /// PDF 预览的缩略图栏。
     PdfStrip,
     /// PDF 预览的正文。
@@ -235,6 +237,8 @@ impl App {
             ScrollTarget::TerminalStrip
         } else if self.terminal_contains(x, y) {
             ScrollTarget::Terminal
+        } else if self.preview.typst.area.contains(x, y) {
+            ScrollTarget::Typst
         } else if self.preview.markdown.area.contains(x, y) {
             ScrollTarget::Markdown
         } else if self.preview.pdf.strip.contains(x, y) {
@@ -352,6 +356,7 @@ impl App {
             }
             ScrollTarget::PdfStrip => self.scroll_pdf_strip(dy),
             ScrollTarget::Pdf => self.scroll_pdf_by(sx, sy),
+            ScrollTarget::Typst => self.scroll_typst_by(sx, sy),
             ScrollTarget::Picture => self.scroll_picture_by(sx, sy),
             ScrollTarget::Table => self.scroll_table(sx, sy, origin),
             ScrollTarget::Editor(id) => self.scroll_editor_by_pixels(id, sx, sy),

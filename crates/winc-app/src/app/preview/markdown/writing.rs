@@ -298,7 +298,7 @@ impl App {
 
     /// 只选中 `range` 执行编辑命令 `command`，之后由 `place` 放置选区。撤销后回到执行之前的
     /// 选区，重做后回到 `place` 放置的选区。
-    pub(super) fn run_in_range(
+    pub(in crate::app::preview) fn run_in_range(
         &mut self,
         range: winc_core::Selection,
         command: winc_editor::Command,
