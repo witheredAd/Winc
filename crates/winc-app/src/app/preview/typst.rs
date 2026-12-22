@@ -212,8 +212,10 @@ pub(crate) struct TypstPreview {
     seen_selection: Option<Selection>,
     seen_preedit: String,
     seen_preedit_cursor: Option<usize>,
-    /// 单调递增的编译序号与交互序号。
-    generation: u64,
+    /// 单调递增的编译序号、光标查询序号与交互序号。
+    /// `compile_gen` 仅在文档内容变化时递增，避免移动光标作废在途编译结果或重复光栅化页面。
+    compile_gen: u64,
+    caret_gen: u64,
     seq: u64,
     source_revision: usize,
     /// 最近一次快照（供滚动/缩放补渲染未缓存页使用）。
@@ -257,7 +259,8 @@ impl Default for TypstPreview {
             seen_selection: None,
             seen_preedit: String::new(),
             seen_preedit_cursor: None,
-            generation: 0,
+            compile_gen: 0,
+            caret_gen: 0,
             seq: 0,
             source_revision: 0,
             last_snapshot: None,
@@ -549,7 +552,10 @@ impl App {
         let lens_range = next_lens.map(|l| l.range);
 
         let doc_changed = self.preview.typst.doc_id != Some(doc_id);
+        let needs_initial_compile =
+            self.preview.typst.pages.is_empty() && self.preview.typst.compile_gen == 0;
         let text_changed = doc_changed
+            || needs_initial_compile
             || self.preview.typst.revision != revision
             || self.preview.typst.seen_preedit != preedit
             || self.preview.typst.seen_preedit_cursor != preedit_cursor;
@@ -582,8 +588,9 @@ impl App {
                 self.preview.typst.seen_selection = Some(selection);
                 self.preview.typst.seen_preedit = preedit;
                 self.preview.typst.seen_preedit_cursor = preedit_cursor;
-                self.preview.typst.generation = self.preview.typst.generation.wrapping_add(1);
-                let generation = self.preview.typst.generation;
+                self.preview.typst.compile_gen = self.preview.typst.compile_gen.wrapping_add(1);
+                let generation = self.preview.typst.compile_gen;
+                self.preview.typst.caret_gen = self.preview.typst.caret_gen.wrapping_add(1);
                 let render_pages = self.preview.typst.visible_pages();
                 let ppi = self.preview.typst.target_ppi(dpr);
                 self.preview.typst.last_snapshot = Some(snap.workspace.clone());
@@ -611,8 +618,8 @@ impl App {
                 let effective_lens_range =
                     find_source_lens(&snap.workspace.contents, snap.caret).map(|l| l.range);
                 self.preview.typst.seen_selection = Some(selection);
-                self.preview.typst.generation = self.preview.typst.generation.wrapping_add(1);
-                let generation = self.preview.typst.generation;
+                self.preview.typst.caret_gen = self.preview.typst.caret_gen.wrapping_add(1);
+                let generation = self.preview.typst.caret_gen;
                 self.preview.typst.last_snapshot = Some(snap.workspace.clone());
                 self.preview.typst.blink_epoch = Instant::now();
                 if let Some(eng) = &self.preview.typst.engine {
@@ -635,7 +642,7 @@ impl App {
 
     fn request_missing_typst_pages(&mut self, dpr: f32) {
         let ppi = self.preview.typst.target_ppi(dpr);
-        let generation = self.preview.typst.generation;
+        let generation = self.preview.typst.compile_gen;
         let needed: Vec<usize> = self
             .preview
             .typst
@@ -695,7 +702,7 @@ impl App {
                 preedit_boxes,
                 lens_boxes,
             } => {
-                if generation < self.preview.typst.generation {
+                if generation < self.preview.typst.compile_gen {
                     return;
                 }
                 self.preview.typst.diagnostic = None;
@@ -724,7 +731,7 @@ impl App {
                 preedit_boxes,
                 lens_boxes,
             } => {
-                if generation < self.preview.typst.generation {
+                if generation < self.preview.typst.caret_gen {
                     return;
                 }
                 self.preview.typst.caret = caret;
@@ -806,7 +813,7 @@ impl App {
                 generation,
                 message,
             } => {
-                if generation < self.preview.typst.generation {
+                if generation < self.preview.typst.compile_gen {
                     return;
                 }
                 self.preview.typst.diagnostic = Some(message);
