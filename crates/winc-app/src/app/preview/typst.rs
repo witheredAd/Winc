@@ -4,7 +4,45 @@
 //! 快捷格式化（⌘B / ⌘I / ⇧⌘X）和滚轮/快捷键缩放；在 `PreviewMode::Split` 下与左侧源码双向联动。
 
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
+
+/// 为 Typst sidecar 解析工作区根目录：
+/// 1. 优先采用配置项 `typst.root`（`.winc/config.json` 优先于用户配置；相对路径相对项目根或当前文件目录）；
+/// 2. 否则采用包含该文件的已打开工作区根；
+/// 3. 否则向上查找标准 Typst 项目标记 `typst.toml`。
+pub(in crate::app) fn resolve_typst_root(
+    file_path: &Path,
+    project_root: Option<&Path>,
+    configured_root: Option<&str>,
+) -> Option<PathBuf> {
+    if let Some(raw) = configured_root.map(str::trim).filter(|s| !s.is_empty()) {
+        let p = Path::new(raw);
+        let resolved = if p.is_absolute() {
+            p.to_path_buf()
+        } else if let Some(base) = project_root.or_else(|| file_path.parent()) {
+            base.join(p)
+        } else {
+            p.to_path_buf()
+        };
+        return Some(std::fs::canonicalize(&resolved).unwrap_or(resolved));
+    }
+    if let Some(root) = project_root
+        && file_path.starts_with(root)
+    {
+        return Some(root.to_path_buf());
+    }
+    let mut cur = file_path.parent()?;
+    loop {
+        if cur.join("typst.toml").is_file() {
+            return Some(cur.to_path_buf());
+        }
+        match cur.parent() {
+            Some(parent) => cur = parent,
+            None => return None,
+        }
+    }
+}
 
 use cpui_render::{Color, Rect};
 use tylina_bridge::{
@@ -484,13 +522,31 @@ impl App {
 
         let preedit = self.preedit_at(Focus::Editor).to_owned();
         let preedit_cursor = self.preedit_cursor(&preedit).map(|c| (c, c));
+        let (project_root, project_cfg) = self.project_config_for(path.as_deref());
+        let configured_root = project_cfg
+            .as_ref()
+            .and_then(|c| c.typst_root.as_deref())
+            .or(self.config.typst_root.as_deref())
+            .map(str::to_owned);
+
+        let build_workspace = |contents: String, rev: usize| -> WorkspaceSnapshot {
+            let mut ws = WorkspaceSnapshot::from_path(path.as_deref(), rev, contents);
+            if let Some(p) = path.as_deref()
+                && p.is_absolute()
+                && let Some(root) =
+                    resolve_typst_root(p, project_root.as_deref(), configured_root.as_deref())
+            {
+                ws.root_path = root.to_string_lossy().into_owned();
+            }
+            ws
+        };
 
         self.preview.typst.source_revision = self.preview.typst.source_revision.wrapping_add(1);
         let rev = self.preview.typst.source_revision;
 
         if !preedit.is_empty() {
             let spliced = splice_preedit(&raw, from_b, to_b, &preedit, preedit_cursor);
-            let workspace = WorkspaceSnapshot::from_path(path.as_deref(), rev, spliced.contents);
+            let workspace = build_workspace(spliced.contents, rev);
             Some(TypstSnapshot {
                 workspace,
                 caret: spliced.caret_offset,
@@ -498,7 +554,7 @@ impl App {
                 preedit: Some(spliced.preedit_range),
             })
         } else {
-            let workspace = WorkspaceSnapshot::from_path(path.as_deref(), rev, raw);
+            let workspace = build_workspace(raw, rev);
             let range = (!sel.is_empty()).then_some((from_b, to_b));
             Some(TypstSnapshot {
                 workspace,

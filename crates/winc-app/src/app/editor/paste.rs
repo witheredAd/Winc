@@ -195,12 +195,46 @@ impl App {
         })
     }
 
+    /// 当前文档是否为 Typst；是时返回其所在的目录（文档尚未保存时为 `None`）。
+    fn typst_dir(&self) -> Option<Option<PathBuf>> {
+        let doc = self.editor.active()?;
+        let is_typst = doc.highlighter.language().id == "typst"
+            || doc
+                .path
+                .as_deref()
+                .and_then(Path::extension)
+                .is_some_and(|e| e.eq_ignore_ascii_case("typ"));
+        is_typst.then(|| {
+            doc.path
+                .as_deref()
+                .and_then(Path::parent)
+                .map(Path::to_path_buf)
+        })
+    }
+
     /// 把文件 `files` 粘贴到当前文档中。
     ///
-    /// Markdown 文档中写成链接（图片写成 `![…](…)`），项目之外的图片先复制到图片目录；其他文档
-    /// 中写成文件的绝对路径，每行一个。
+    /// Typst 文档中粘贴图片文件会存入 `typst.imageFolder` 并插入原生 `#image("...")`；
+    /// Markdown 文档中按 `markdown.imageFolder` 归档并插入标准 Markdown 链接；
+    /// 其他文档中写成文件的绝对路径，每行一个。
     fn paste_files(&mut self, files: Vec<PathBuf>) {
         if !self.can_paste_into_document() {
+            return;
+        }
+        if let Some(typst_parent) = self.typst_dir() {
+            if files.iter().all(|p| is_image_file(p)) {
+                let Some(dir) = typst_parent else {
+                    self.flash(t!("editor-paste-image-save-first"));
+                    return;
+                };
+                self.paste_typst_image_files(dir, files);
+                return;
+            }
+            let paths: Vec<_> = files
+                .iter()
+                .map(|p| winc_backend::native_lossy(p))
+                .collect();
+            self.run(Command::Paste(paths.join("\n")));
             return;
         }
         let dir = match self.markdown_dir() {
@@ -222,22 +256,27 @@ impl App {
         let Some(doc) = self.editor.active() else {
             return;
         };
-        let Some(path) = &doc.path else {
+        let Some(path) = doc.path.clone() else {
             return;
         };
         let target = PasteTarget::new(doc);
         let root = self.editor.root().map(Path::to_path_buf);
-        let folder = paste::image_folder(path, self.config.markdown_image_folder.as_deref());
+        let (project_root, project_cfg) = self.project_config_for(Some(&path));
+        let folder_setting = project_cfg
+            .as_ref()
+            .and_then(|c| c.markdown_image_folder.as_deref())
+            .or(self.config.markdown_image_folder.as_deref());
+        let folder = resolve_image_folder(&path, project_root.as_deref(), folder_setting);
         // 复制和计算相对链接都会解析真实路径：源、目标、项目目录中任一路径在远端都在后台处理。
         let at = work_place(&folder, [&dir].into_iter().chain(&root).chain(&files));
         self.file_work(
             &at,
             move || {
-                let (targets, error) =
-                    match paste::bring_images(&dir, &folder, root.as_deref(), &files) {
-                        Ok(targets) => (targets, None),
-                        Err(CopyError { path, error, done }) => (done, Some((path, error))),
-                    };
+                let (targets, error) = match paste::bring_images(&dir, &folder, root.as_deref(), &files)
+                {
+                    Ok(targets) => (targets, None),
+                    Err(CopyError { path, error, done }) => (done, Some((path, error))),
+                };
                 let mut copied: Vec<PathBuf> = targets
                     .iter()
                     .filter(|p| !files.contains(p))
@@ -270,19 +309,95 @@ impl App {
         );
     }
 
-    /// 把剪贴板中的图片 `png` 存入图片目录，在当前文档中插入 `![主名](…)` 并选中替代文字。
-    ///
-    /// 其他文档、尚未保存的 Markdown 文档中不能粘贴图片，提示原因。
+    /// 把选中的图片文件存入 `typst.imageFolder` 并插入原生 `#image("...")`。
+    fn paste_typst_image_files(&mut self, dir: PathBuf, files: Vec<PathBuf>) {
+        let Some(doc) = self.editor.active() else {
+            return;
+        };
+        let Some(path) = doc.path.clone() else {
+            return;
+        };
+        let target = PasteTarget::new(doc);
+        let root = self.editor.root().map(Path::to_path_buf);
+        let (project_root, project_cfg) = self.project_config_for(Some(&path));
+        let configured_typst_root = project_cfg
+            .as_ref()
+            .and_then(|c| c.typst_root.as_deref())
+            .or(self.config.typst_root.as_deref());
+        let typst_root = crate::app::preview::typst::resolve_typst_root(
+            &path,
+            project_root.as_deref(),
+            configured_typst_root,
+        );
+        let folder_setting = project_cfg
+            .as_ref()
+            .and_then(|c| c.typst_image_folder.as_deref())
+            .or(self.config.typst_image_folder.as_deref());
+        let folder = resolve_image_folder(&path, project_root.as_deref(), folder_setting);
+        let at = work_place(&folder, [&dir].into_iter().chain(&root).chain(&files));
+        self.file_work(
+            &at,
+            move || {
+                let (targets, error) = match bring_into_folder(&folder, &files) {
+                    Ok(targets) => (targets, None),
+                    Err(err) => (Vec::new(), Some(err)),
+                };
+                let mut copied: Vec<PathBuf> = targets
+                    .iter()
+                    .filter(|p| !files.contains(p))
+                    .cloned()
+                    .collect();
+                if !copied.is_empty() && folder != dir {
+                    copied.push(folder);
+                }
+                let snippet = match error {
+                    Some(error) => Err(error),
+                    None => Ok(typst_image_links(&dir, typst_root.as_deref(), &targets)),
+                };
+                (snippet, copied)
+            },
+            move |app, (snippet, copied)| {
+                match snippet {
+                    Ok(snippet) => app.finish_markdown_paste(&target, snippet),
+                    Err((path, error)) => app.notify(
+                        NoticeKind::Error,
+                        t!(
+                            "editor-paste-copy-failed",
+                            name = display_name(&path),
+                            error = error.to_string()
+                        ),
+                    ),
+                }
+                app.files_created(copied);
+            },
+        );
+    }
+
+    /// 把剪贴板中的图片 `png` 存入配置的图片目录，并在文档光标处插入原生图片语法
+    ///（Typst 插入 `#image("...")`，Markdown 插入标准图片链接）。
     pub(in crate::app) fn paste_image(&mut self, png: Vec<u8>) {
-        let dir = match self.markdown_dir() {
-            Some(Some(dir)) => dir,
-            Some(None) => {
-                self.flash(t!("editor-paste-image-save-first"));
-                return;
+        let is_typst;
+        let dir = if let Some(parent) = self.typst_dir() {
+            is_typst = true;
+            match parent {
+                Some(dir) => dir,
+                None => {
+                    self.flash(t!("editor-paste-image-save-first"));
+                    return;
+                }
             }
-            None => {
-                self.flash(t!("editor-paste-image-markdown-only"));
-                return;
+        } else {
+            is_typst = false;
+            match self.markdown_dir() {
+                Some(Some(dir)) => dir,
+                Some(None) => {
+                    self.flash(t!("editor-paste-image-save-first"));
+                    return;
+                }
+                None => {
+                    self.flash(t!("editor-paste-image-markdown-only"));
+                    return;
+                }
             }
         };
         if !self.can_paste_into_document() {
@@ -292,24 +407,61 @@ impl App {
         let Some(doc) = self.editor.active() else {
             return;
         };
-        let Some(path) = &doc.path else {
+        let Some(path) = doc.path.clone() else {
             return;
         };
         let target = PasteTarget::new(doc);
         let root = self.editor.root().map(Path::to_path_buf);
-        let folder = paste::image_folder(path, self.config.markdown_image_folder.as_deref());
-        let setting = self.config.markdown_image_name.as_deref();
-        let name = paste::image_name(path, setting, local_stamp);
+        let (project_root, project_cfg) = self.project_config_for(Some(&path));
+        let configured_typst_root = project_cfg
+            .as_ref()
+            .and_then(|c| c.typst_root.as_deref())
+            .or(self.config.typst_root.as_deref());
+        let typst_root = is_typst.then(|| {
+            crate::app::preview::typst::resolve_typst_root(
+                &path,
+                project_root.as_deref(),
+                configured_typst_root,
+            )
+        }).flatten();
+        let (folder_setting, name_setting) = if is_typst {
+            (
+                project_cfg
+                    .as_ref()
+                    .and_then(|c| c.typst_image_folder.as_deref())
+                    .or(self.config.typst_image_folder.as_deref()),
+                project_cfg
+                    .as_ref()
+                    .and_then(|c| c.typst_image_name.as_deref())
+                    .or(self.config.typst_image_name.as_deref()),
+            )
+        } else {
+            (
+                project_cfg
+                    .as_ref()
+                    .and_then(|c| c.markdown_image_folder.as_deref())
+                    .or(self.config.markdown_image_folder.as_deref()),
+                project_cfg
+                    .as_ref()
+                    .and_then(|c| c.markdown_image_name.as_deref())
+                    .or(self.config.markdown_image_name.as_deref()),
+            )
+        };
+        let folder = resolve_image_folder(&path, project_root.as_deref(), folder_setting);
+        let name = paste::image_name(&path, name_setting, local_stamp);
         let at = work_place(&folder, [&dir].into_iter().chain(&root));
         // 远端的目录写成「主机:路径」，出错时看得出写到了哪里。
         let shown = winc_editor::display_path(&folder, None);
         self.file_work(
             &at,
             move || {
-                let path = paste::save_image(&folder, &name, &png)?;
-                let snippet =
-                    paste::markdown_links(Some(&dir), root.as_deref(), std::slice::from_ref(&path));
-                let mut created = vec![path];
+                let saved = paste::save_image(&folder, &name, &png)?;
+                let snippet = if is_typst {
+                    typst_image_links(&dir, typst_root.as_deref(), std::slice::from_ref(&saved))
+                } else {
+                    paste::markdown_links(Some(&dir), root.as_deref(), std::slice::from_ref(&saved))
+                };
+                let mut created = vec![saved];
                 created.extend((folder != dir).then_some(folder));
                 Ok::<_, std::io::Error>((snippet, created))
             },
@@ -467,6 +619,120 @@ fn work_place<'a>(folder: &'a Path, mut paths: impl Iterator<Item = &'a PathBuf>
 fn local_stamp() -> String {
     let (y, mo, d, h, mi, sec) = crate::system::local_time();
     format!("{y:04}{mo:02}{d:02}-{h:02}{mi:02}{sec:02}")
+}
+
+fn is_image_file(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|ext| {
+            matches!(
+                ext.to_ascii_lowercase().as_str(),
+                "png" | "jpg" | "jpeg" | "webp" | "gif" | "svg" | "avif"
+            )
+        })
+}
+
+/// 解析粘贴图片保存目录：支持 `${root}`（项目根）、`${filename}`（文档主名）与相对文档路径。
+fn resolve_image_folder(
+    doc: &Path,
+    project_root: Option<&Path>,
+    folder: Option<&str>,
+) -> PathBuf {
+    let Some(raw) = folder.map(str::trim).filter(|s| !s.is_empty()) else {
+        return paste::image_folder(doc, None);
+    };
+    if let Some(root) = project_root
+        && raw.contains("${root}")
+    {
+        let stem = doc
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let replaced = raw
+            .replace("${root}", &root.to_string_lossy())
+            .replace("${filename}", &stem);
+        return PathBuf::from(replaced);
+    }
+    paste::image_folder(doc, Some(raw))
+}
+
+/// 把本机图片文件复制到目标图片目录（已在目标目录中的不重复复制；同名文件自动加序号避让）。
+fn bring_into_folder(
+    folder: &Path,
+    files: &[PathBuf],
+) -> Result<Vec<PathBuf>, (PathBuf, std::io::Error)> {
+    std::fs::create_dir_all(folder).map_err(|e| (folder.to_path_buf(), e))?;
+    let mut out = Vec::with_capacity(files.len());
+    for src in files {
+        if src.parent() == Some(folder) {
+            out.push(src.clone());
+            continue;
+        }
+        let base_name = src
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("image.png");
+        let mut dest = folder.join(base_name);
+        if dest.exists() {
+            let stem = src.file_stem().and_then(|s| s.to_str()).unwrap_or("image");
+            let ext = src.extension().and_then(|e| e.to_str()).unwrap_or("png");
+            let mut n = 2u32;
+            loop {
+                let candidate = folder.join(format!("{stem}-{n}.{ext}"));
+                if !candidate.exists() {
+                    dest = candidate;
+                    break;
+                }
+                n += 1;
+            }
+        }
+        std::fs::copy(src, &dest).map_err(|e| (src.clone(), e))?;
+        out.push(dest);
+    }
+    Ok(out)
+}
+
+fn relative_slash_path(base: &Path, target: &Path) -> String {
+    let base_parts: Vec<_> = base.components().collect();
+    let target_parts: Vec<_> = target.components().collect();
+    let common = base_parts
+        .iter()
+        .zip(&target_parts)
+        .take_while(|(a, b)| a == b)
+        .count();
+    if common == 0 {
+        return target.to_string_lossy().replace('\\', "/");
+    }
+    let mut rel = PathBuf::new();
+    for _ in common..base_parts.len() {
+        rel.push("..");
+    }
+    for part in &target_parts[common..] {
+        rel.push(part.as_os_str());
+    }
+    rel.to_string_lossy().replace('\\', "/")
+}
+
+/// 生成标准 Typst 图片调用 `#image("...")`：若图片位于 `typst_root` 下则使用 Typst 根相对路径
+/// `"/..."`，否则使用相对当前文档的路径。
+fn typst_image_links(doc_dir: &Path, typst_root: Option<&Path>, paths: &[PathBuf]) -> Snippet {
+    let lines: Vec<String> = paths
+        .iter()
+        .map(|img| {
+            let link = if let Some(root) = typst_root
+                && let Ok(rel) = img.strip_prefix(root)
+            {
+                format!("/{}", rel.to_string_lossy().replace('\\', "/"))
+            } else {
+                relative_slash_path(doc_dir, img)
+            };
+            format!("#image(\"{link}\")")
+        })
+        .collect();
+    Snippet {
+        text: lines.join("\n"),
+        placeholder: None,
+    }
 }
 
 #[cfg(test)]

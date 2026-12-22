@@ -299,12 +299,20 @@ pub struct Config {
     pub latex_path: Option<String>,
     /// 编辑 LaTeX 时是否淡化光标所在段落以外的文字（专注模式），默认为否。
     pub latex_focus: Option<bool>,
-    /// 粘贴、拖入 Markdown 的图片的目录，相对文档所在的目录，`${filename}` 表示文档主名；未设置
-    /// 时为文档所在的目录。
+    /// 粘贴、拖入 Markdown 的图片的目录，相对文档所在的目录，`${filename}` 表示文档主名，
+    /// `${root}` 表示项目根目录；未设置时为文档所在的目录。
     pub markdown_image_folder: Option<String>,
     /// 粘贴图片的文件名（不含扩展名），`${filename}` 表示文档主名，`${date}` 表示粘贴时刻，
     /// 未设置时为 `image`。
     pub markdown_image_name: Option<String>,
+    /// Typst 编译器的工作区根目录（相对项目根目录或绝对路径，如 `"."`）；未设置时自动采用打开的工作区
+    /// 根目录或向上查找 `typst.toml`。
+    pub typst_root: Option<String>,
+    /// 粘贴、拖入 Typst 文档的图片保存目录，支持 `${root}` 与 `${filename}`；未设置时为文档所在目录。
+    pub typst_image_folder: Option<String>,
+    /// 粘贴到 Typst 文档的剪贴板图片文件名（不含扩展名），支持 `${filename}` 与 `${date}`；
+    /// 未设置时为 `image`。
+    pub typst_image_name: Option<String>,
     /// 是否定时检查更新（启动后 5 秒、之后每天一次），默认为是。
     ///
     /// 关闭后仍可从菜单「检查更新…」手动检查。

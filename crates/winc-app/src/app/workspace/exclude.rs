@@ -259,6 +259,42 @@ impl App {
         self.project_read(root, Config::load_project(root))
     }
 
+    /// 返回文件 `file_path` 所属的项目根目录及其 `.winc/config.json` 配置。
+    ///
+    /// 优先采用包含 `file_path` 的已打开工作区根目录；若未打开工作区（如单文件打开），
+    /// 则向上查找最近的 `.winc/config.json` 所在目录。
+    pub(in crate::app) fn project_config_for(
+        &self,
+        file_path: Option<&Path>,
+    ) -> (Option<PathBuf>, Option<Config>) {
+        if let Some(root) = self.editor.root()
+            && file_path.is_none_or(|p| p.starts_with(root))
+        {
+            let cfg = if winc_backend::is_remote(root) {
+                self.remote_project(root).cloned()
+            } else {
+                Config::load_project(root).and_then(|(cfg, _)| cfg)
+            };
+            return (Some(root.to_path_buf()), cfg);
+        }
+        let Some(mut cur) = file_path.and_then(Path::parent) else {
+            return (None, None);
+        };
+        if winc_backend::is_remote(cur) {
+            return (None, None);
+        }
+        loop {
+            if project_config_path(cur).is_file() {
+                let cfg = Config::load_project(cur).and_then(|(cfg, _)| cfg);
+                return (Some(cur.to_path_buf()), cfg);
+            }
+            match cur.parent() {
+                Some(parent) => cur = parent,
+                None => return (None, None),
+            }
+        }
+    }
+
     fn project_read(
         &mut self,
         root: &Path,

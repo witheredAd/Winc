@@ -151,6 +151,7 @@ pub(super) const SECTIONS: &[(&str, &[Field])] = &[
     ("tree", TREE),
     ("markdown", MARKDOWN),
     ("latex", LATEX),
+    ("typst", TYPST),
     ("update", UPDATE),
     ("terminal", TERMINAL),
     ("vim", VIM),
@@ -172,6 +173,8 @@ pub(super) const PROJECT_SECTIONS: &[(&str, &[Field])] = &[
     ("plugins", super::plugins::PROJECT_PLUGINS),
     ("lsp", PROJECT_LSP),
     ("window", WINDOW),
+    ("markdown", PROJECT_MARKDOWN),
+    ("typst", TYPST),
 ];
 
 pub(super) fn user_only(key: &str) -> bool {
@@ -408,10 +411,23 @@ const MARKDOWN: &[Field] = &[
     bool_field!("fitTablesToTextWidth", markdown_fit_tables),
 ];
 
+/// `.winc/config.json` 中允许覆盖的 `markdown` 项。
+const PROJECT_MARKDOWN: &[Field] = &[
+    string_field!("imageFolder", markdown_image_folder),
+    string_field!("imageName", markdown_image_name),
+];
+
 /// `latex` 一节。
 const LATEX: &[Field] = &[
     string_field!("path", latex_path),
     bool_field!("focusMode", latex_focus),
+];
+
+/// `typst` 一节（用户配置和项目 `.winc/config.json` 均可配置）。
+const TYPST: &[Field] = &[
+    string_field!("root", typst_root),
+    string_field!("imageFolder", typst_image_folder),
+    string_field!("imageName", typst_image_name),
 ];
 
 /// `update` 一节。
