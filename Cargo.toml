@@ -209,3 +209,5 @@ tinymist-world = { git = "https://github.com/tylina/tylina.git", rev = "04ccfebc
 phf_codegen = { git = "https://github.com/conradludgate/rust-phf", rev = "b6bba7216937ad4808c1a7097017aa88551a4463" }
 phf_generator = { git = "https://github.com/conradludgate/rust-phf", rev = "b6bba7216937ad4808c1a7097017aa88551a4463" }
 phf_shared = { git = "https://github.com/conradludgate/rust-phf", rev = "b6bba7216937ad4808c1a7097017aa88551a4463" }
+# macOS 27 屏幕直触（NSTouchTypeDirect -> WindowEvent::Touch）补丁。
+winit = { git = "https://github.com/witheredAd/winit.git", branch = "feat/macos-direct-touch" }
